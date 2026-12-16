@@ -1,0 +1,85 @@
+name: Manage and publish events
+on:
+  push:
+    branches: [main]
+    paths: ['public/**', '.github/workflows/calendar.yml']
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Add, edit, delete, or change the weekly Opry listing
+        type: choice
+        required: true
+        options: [Add, Edit, Delete, Show weekly Opry, Hide weekly Opry]
+      id:
+        description: Event ID, such as summer-dance (needed for Add, Edit, and Delete)
+        type: string
+      title:
+        description: Public event name
+        type: string
+      date:
+        description: Eastern date, YYYY-MM-DD
+        type: string
+      time:
+        description: Eastern time, HH:MM on a 24-hour clock
+        type: string
+      duration:
+        description: Duration in minutes
+        type: string
+        default: '120'
+      location:
+        description: Public location within the country club
+        type: string
+      description:
+        description: Public event description
+        type: string
+
+concurrency:
+  group: hideaway-events-calendar
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Apply requested calendar change
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          EVENT_ACTION: ${{ inputs.action }}
+          EVENT_ID: ${{ inputs.id }}
+          EVENT_TITLE: ${{ inputs.title }}
+          EVENT_DATE: ${{ inputs.date }}
+          EVENT_TIME: ${{ inputs.time }}
+          EVENT_DURATION: ${{ inputs.duration }}
+          EVENT_LOCATION: ${{ inputs.location }}
+          EVENT_DESCRIPTION: ${{ inputs.description }}
+        run: node update-events.mjs
+      - name: Save schedule
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          git add -- public/events.txt
+          if ! git diff --cached --quiet; then
+            git -c user.name='Hideaway Calendar' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Update public event schedule"
+            git push origin HEAD:main
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+  publish:
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Publish public event feed
+        id: deploy
+        uses: actions/deploy-pages@v4
