@@ -1,1 +1,2 @@
 HIDEAWAY_EVENTS_V1|OPRY
+board-test|2026-12-16 20:00|120|Calendar integration test|Events Board|Temporary feed verification. No gathering is scheduled.
